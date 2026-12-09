@@ -734,3 +734,12 @@ test('KPI summary helper: fetches mock endpoint with Bearer auth and fails open 
     await new Promise((r) => server.close(r));
   }
 });
+
+test('schemas & schedule boundary guards reject protocol-relative URLs and handle Jan 1 / leap Feb', () => {
+  assert.throws(() => validateSafeUrl('//evil.example/a.png', { allowRelativeImage: true }));
+  assert.throws(() => validateSafeUrl('images\\uploads\\a.png', { allowRelativeImage: true }));
+  assert.throws(() => validateUploadFilename('..\\evil.png'));
+  assert.throws(() => validateUploadFilename('payload.html'));
+  assert.equal(getFirstThursdayOfMonth(2026, 0).dateStr, '2026-01-01');
+  assert.equal(getFirstThursdayOfMonth(2028, 1).dateStr, '2028-02-03');
+});
