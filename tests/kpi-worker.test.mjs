@@ -248,3 +248,26 @@ test('kpi worker handles CORS, validation, size limit, ingest, summary, and Bear
   );
   assert.equal(authSummary.status, 200);
 });
+
+test('worker handles unknown route with 404, non-JSON with 400, and unauthenticated GET /summary stays open without token', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+
+  const notFoundRes = await worker.fetch(new Request('https://kpi.example/unknown'), { DB: db });
+  assert.equal(notFoundRes.status, 404);
+
+  const malformedJsonRes = await worker.fetch(
+    new Request('https://kpi.example/', {
+      method: 'POST',
+      headers: { Origin: 'https://kanta13jp1.github.io', 'Content-Type': 'application/json' },
+      body: '{invalid-json'
+    }),
+    { DB: db }
+  );
+  assert.equal(malformedJsonRes.status, 400);
+
+  const openSummary = await worker.fetch(new Request('https://kpi.example/summary?days=7'), { DB: db });
+  assert.equal(openSummary.status, 200);
+  const openJson = await openSummary.json();
+  assert.equal(openJson.allTimeTotal, 0);
+});
