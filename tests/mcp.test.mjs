@@ -18,6 +18,7 @@ import {
   validateAllContent,
   validateAvatarString,
   validateColumnHtml,
+  validateDateDot,
   validateSafeUrl,
   validateUploadFilename
 } from '../mcp/schemas.mjs';
@@ -742,4 +743,24 @@ test('schemas & schedule boundary guards reject protocol-relative URLs and handl
   assert.throws(() => validateUploadFilename('payload.html'));
   assert.equal(getFirstThursdayOfMonth(2026, 0).dateStr, '2026-01-01');
   assert.equal(getFirstThursdayOfMonth(2028, 1).dateStr, '2028-02-03');
+});
+
+test('schemas & schedule reject invalid dates, control chars, unknown avatars, and out-of-range counts', () => {
+  assert.equal(validateDateDot('2026.12.11'), '2026.12.11');
+  assert.throws(() => validateDateDot('2026.02.29'));
+  assert.throws(() => validateDateDot('2026-12-11'));
+  assert.throws(() => validateSafeUrl('javascript:alert(1)'));
+  assert.throws(() => validateSafeUrl('https://example.com/\nbad'));
+  assert.equal(validateSafeUrl('#schedule', { allowHash: true }), '#schedule');
+  assert.equal(validateAvatarString('ice'), 'ice');
+  assert.throws(() => validateAvatarString('bad|smile|none'));
+  assert.throws(() => getEventSchedule({ count: 0 }));
+  assert.throws(() => getEventSchedule({ fromDate: '2026-02-30' }));
+  const decRollover = getEventSchedule({
+    count: 2,
+    fromDate: '2026-12-03',
+    now: new Date('2026-12-03T10:00:00+09:00')
+  });
+  assert.equal(decRollover.upcoming[0].dateStr, '2026-12-03');
+  assert.equal(decRollover.upcoming[1].dateStr, '2027-01-07');
 });
