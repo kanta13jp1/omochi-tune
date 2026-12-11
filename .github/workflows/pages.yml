@@ -9,40 +9,65 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      should_run_e2e: ${{ steps.scope.outputs.should_run_e2e }}
+      should_deploy_pages: ${{ steps.scope.outputs.should_deploy_pages }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Classify site and E2E scope
+        id: scope
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: node .github/scripts/classify-pages-scope.mjs
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
-      - if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-      - if: github.event_name != 'pull_request'
+      - name: Run MCP, Worker, and CI contract tests
+        run: npm run test:mcp && npm run test:worker && node --test tests/ci-workflow-contract.test.mjs
+      - name: Build static site
+        run: npm run build
+      - name: Install Playwright Chromium
+        if: steps.scope.outputs.should_run_e2e == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright E2E tests
+        if: steps.scope.outputs.should_run_e2e == 'true'
+        run: npm run test:e2e
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && steps.scope.outputs.should_deploy_pages == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.test.outputs.should_deploy_pages == 'true'
     needs: test
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
