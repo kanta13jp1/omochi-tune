@@ -296,3 +296,29 @@ test('worker rejects unknown event names and handles CORS preflight OPTIONS safe
   assert.ok([200, 204].includes(preflightRes.status));
   assert.equal(preflightRes.headers.get('access-control-allow-origin'), 'https://kanta13jp1.github.io');
 });
+test('worker rejects untrusted POST origin with 403 and clamps out-of-range summary days', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+
+  const evilPost = await worker.fetch(
+    new Request('https://kpi.example/', {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ schemaVersion: 1, event: 'lp_view', page: 'lp' })
+    }),
+    { DB: db }
+  );
+  assert.equal(evilPost.status, 403);
+  assert.equal(evilPost.headers.get('access-control-allow-origin'), null);
+
+  const clampedSummary = await worker.fetch(
+    new Request('https://kpi.example/summary?days=999', {
+      headers: { Origin: 'https://evil.example' }
+    }),
+    { DB: db }
+  );
+  assert.equal(clampedSummary.status, 200);
+  assert.equal(clampedSummary.headers.get('access-control-allow-origin'), null);
+  const summaryJson = await clampedSummary.json();
+  assert.equal(summaryJson.windowDays, 365);
+});
