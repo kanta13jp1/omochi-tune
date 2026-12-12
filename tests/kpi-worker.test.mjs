@@ -271,3 +271,28 @@ test('worker handles unknown route with 404, non-JSON with 400, and unauthentica
   const openJson = await openSummary.json();
   assert.equal(openJson.allTimeTotal, 0);
 });
+
+test('worker rejects unknown event names and handles CORS preflight OPTIONS safely', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+
+  const badEventRes = await worker.fetch(
+    new Request('https://kpi.example/', {
+      method: 'POST',
+      headers: { Origin: 'https://kanta13jp1.github.io', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'unexpected_event_name' })
+    }),
+    { DB: db }
+  );
+  assert.equal(badEventRes.status, 400);
+
+  const preflightRes = await worker.fetch(
+    new Request('https://kpi.example/', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://kanta13jp1.github.io' }
+    }),
+    { DB: db }
+  );
+  assert.ok([200, 204].includes(preflightRes.status));
+  assert.equal(preflightRes.headers.get('access-control-allow-origin'), 'https://kanta13jp1.github.io');
+});
