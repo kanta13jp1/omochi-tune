@@ -764,3 +764,13 @@ test('schemas & schedule reject invalid dates, control chars, unknown avatars, a
   assert.equal(decRollover.upcoming[0].dateStr, '2026-12-03');
   assert.equal(decRollover.upcoming[1].dateStr, '2027-01-07');
 });
+
+test('validateColumnHtml rejects active HTML/events/unsafe links while escaping plain text and accepting leap dates', () => {
+  assert.throws(() => validateColumnHtml(''));
+  assert.throws(() => validateColumnHtml('<p onclick="alert(1)">ng</p>'));
+  assert.throws(() => validateColumnHtml('<script>alert(1)</script>'));
+  assert.throws(() => validateColumnHtml('<a href="javascript:alert(1)">bad</a>'));
+  assert.equal(validateColumnHtml('1行目 & 2行目'), '<p>1行目 &amp; 2行目</p>');
+  assert.equal(validateDateDot('2028.02.29'), '2028.02.29');
+  assert.throws(() => validateDateDot('2027.02.29'));
+});
