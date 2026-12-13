@@ -322,3 +322,32 @@ test('worker rejects untrusted POST origin with 403 and clamps out-of-range summ
   const summaryJson = await clampedSummary.json();
   assert.equal(summaryJson.windowDays, 365);
 });
+
+test('worker rejects unexpected payload properties and malformed timestamps with 400', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+
+  const extraPropRes = await worker.fetch(
+    new Request('https://kpi.example/', {
+      method: 'POST',
+      headers: { Origin: 'https://kanta13jp1.github.io', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ schemaVersion: 1, event: 'lp_view', page: 'lp', unexpected: true })
+    }),
+    { DB: db }
+  );
+  assert.equal(extraPropRes.status, 400);
+  const extraJson = await extraPropRes.json();
+  assert.equal(extraJson.error, 'unexpected_property');
+
+  const badTsRes = await worker.fetch(
+    new Request('https://kpi.example/', {
+      method: 'POST',
+      headers: { Origin: 'https://kanta13jp1.github.io', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ schemaVersion: 1, event: 'lp_view', page: 'lp', ts: 'not-a-valid-date' })
+    }),
+    { DB: db }
+  );
+  assert.equal(badTsRes.status, 400);
+  const badTsJson = await badTsRes.json();
+  assert.equal(badTsJson.error, 'invalid_timestamp');
+});
