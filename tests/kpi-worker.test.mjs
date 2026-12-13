@@ -351,3 +351,29 @@ test('worker rejects unexpected payload properties and malformed timestamps with
   const badTsJson = await badTsRes.json();
   assert.equal(badTsJson.error, 'invalid_timestamp');
 });
+
+test('kpi worker rejects unsupported content-type and malformed JSON payloads on POST /event', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler({ now: () => new Date('2026-12-13T04:00:00Z') });
+  const badCt = await worker.fetch(
+    new Request('https://kpi.example/event', {
+      method: 'POST',
+      headers: { Origin: 'https://kanta13jp1.github.io', 'Content-Type': 'application/xml' },
+      body: '<event/>',
+    }),
+    { DB: db }
+  );
+  assert.equal(badCt.status, 400);
+  assert.equal((await badCt.json()).error, 'unsupported_content_type');
+
+  const badJson = await worker.fetch(
+    new Request('https://kpi.example/event', {
+      method: 'POST',
+      headers: { Origin: 'https://kanta13jp1.github.io', 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    }),
+    { DB: db }
+  );
+  assert.equal(badJson.status, 400);
+  assert.equal((await badJson.json()).error, 'malformed_json');
+});
