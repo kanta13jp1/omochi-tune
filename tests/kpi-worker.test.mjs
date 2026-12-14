@@ -377,3 +377,17 @@ test('kpi worker rejects unsupported content-type and malformed JSON payloads on
   assert.equal(badJson.status, 400);
   assert.equal((await badJson.json()).error, 'malformed_json');
 });
+
+test('KPI Worker rejects unsupported HTTP methods without writing to D1', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  const res = await worker.fetch(
+    new Request('https://kpi.example/event', {
+      method: 'DELETE',
+      headers: { Origin: 'https://kanta13jp1.github.io' }
+    }),
+    { DB: db }
+  );
+  assert.ok([400, 404, 405].includes(res.status), `Unexpected status ${res.status}`);
+  assert.equal(db.rows.length, 0);
+});
