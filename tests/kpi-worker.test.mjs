@@ -391,3 +391,17 @@ test('KPI Worker rejects unsupported HTTP methods without writing to D1', async 
   assert.ok([400, 404, 405].includes(res.status), `Unexpected status ${res.status}`);
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker rejects non-Bearer Auth schemes on protected /summary and DELETE on /event', async () => {
+  const worker = createWorkerHandler();
+  const db = createMockD1();
+  const protectedEnv = { DB: db, OMOCHI_KPI_READ_TOKEN: 'secret-token-value' };
+  const badScheme = await worker.fetch(
+    new Request('https://kpi.example/summary', { headers: { Authorization: 'Basic secret-token-value' } }),
+    protectedEnv
+  );
+  assert.equal(badScheme.status, 401);
+  const delRes = await worker.fetch(new Request('https://kpi.example/event', { method: 'DELETE' }), protectedEnv);
+  assert.equal(delRes.status, 405);
+  assert.equal(db.rows.length, 0);
+});
