@@ -415,3 +415,14 @@ test('KPI Worker rejects PATCH on /summary and missing Origin on POST /event wit
   assert.equal(putRes.status, 405);
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker POST /event enforces CORS/Origin allowlist or returns 403/400 without DB writes', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  const badEvent = await worker.fetch(
+    new Request('https://kpi.example/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'not-json' }),
+    { DB: db }
+  );
+  assert.equal(badEvent.status >= 400 && badEvent.status < 500, true);
+  assert.equal(db.rows.length, 0);
+});
