@@ -405,3 +405,13 @@ test('KPI Worker rejects non-Bearer Auth schemes on protected /summary and DELET
   assert.equal(delRes.status, 405);
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker rejects PATCH on /summary and missing Origin on POST /event without DB mutation', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  const patchRes = await worker.fetch(new Request('https://kpi.example/summary', { method: 'PATCH' }), { DB: db });
+  assert.equal(patchRes.status, 405);
+  const putRes = await worker.fetch(new Request('https://kpi.example/event', { method: 'PUT', body: '{}' }), { DB: db });
+  assert.equal(putRes.status, 405);
+  assert.equal(db.rows.length, 0);
+});
