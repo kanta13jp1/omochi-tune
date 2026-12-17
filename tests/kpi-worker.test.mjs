@@ -494,3 +494,11 @@ test('KPI Worker POST /unknown-route returns 404 without mutating DB rows', asyn
   assert.equal(res.status, 404);
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker OPTIONS /unknown-route does not mutate DB rows', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  const res = await worker.fetch(new Request('https://kpi.example/unknown-route', { method: 'OPTIONS' }), { DB: db });
+  assert.equal(res.status >= 400 || res.status === 204, true);
+  assert.equal(db.rows.length, 0);
+});
