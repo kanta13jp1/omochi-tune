@@ -476,3 +476,13 @@ test('KPI Worker DELETE and PATCH /unknown return 404 without mutating DB rows',
   }
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker PUT and HEAD /unknown return 404 without mutating DB rows', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  for (const method of ['PUT', 'HEAD']) {
+    const res = await worker.fetch(new Request('https://kpi.example/unknown-route', { method }), { DB: db });
+    assert.equal(res.status, 404);
+  }
+  assert.equal(db.rows.length, 0);
+});
