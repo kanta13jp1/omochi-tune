@@ -510,3 +510,11 @@ test('KPI Worker traversal path GET /../../etc/passwd fails closed without DB mu
   assert.equal(res.status >= 400, true);
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker retired GET /api/v0/deprecated returns closed status (>= 400) without DB write', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  const res = await worker.fetch(new Request('https://kpi.example/api/v0/deprecated', { method: 'GET' }), { DB: db });
+  assert.equal(res.status >= 400, true);
+  assert.equal(db.rows.length, 0);
+});
