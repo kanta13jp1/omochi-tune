@@ -502,3 +502,11 @@ test('KPI Worker OPTIONS /unknown-route does not mutate DB rows', async () => {
   assert.equal(res.status >= 400 || res.status === 204, true);
   assert.equal(db.rows.length, 0);
 });
+
+test('KPI Worker traversal path GET /../../etc/passwd fails closed without DB mutation', async () => {
+  const db = createMockD1();
+  const worker = createWorkerHandler();
+  const res = await worker.fetch(new Request('https://kpi.example/../../etc/passwd', { method: 'GET' }), { DB: db });
+  assert.equal(res.status >= 400, true);
+  assert.equal(db.rows.length, 0);
+});
