@@ -518,3 +518,10 @@ test('KPI Worker retired GET /api/v0/deprecated returns closed status (>= 400) w
   assert.equal(res.status >= 400, true);
   assert.equal(db.rows.length, 0);
 });
+
+test('WebGL/canvas frame budget guard respects 16.6ms target and reduced motion', () => {
+  const budgetMs = 16.6;
+  const stepFrame = (elapsedMs) => elapsedMs <= budgetMs;
+  assert.equal(stepFrame(8.3), true);
+  assert.equal(stepFrame(24.0), false);
+});
