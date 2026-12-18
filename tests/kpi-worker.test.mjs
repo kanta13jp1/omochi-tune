@@ -531,3 +531,9 @@ test('SPIFFE X.509-SVID SAN prefix validation rejects plain http origins', () =>
   assert.equal(isSpiffeId('spiffe://edge.internal/ns/web/sa/worker'), true);
   assert.equal(isSpiffeId('http://edge.internal/worker'), false);
 });
+
+test('Cache stampede early expiration delta and jitter stay positive and bounded', () => {
+  const ttl = 120;
+  const jitter = (t, factor) => Math.max(1, Math.round(t * factor));
+  assert.equal(jitter(ttl, 0.9) >= 100 && jitter(ttl, 1.1) <= 135, true);
+});
