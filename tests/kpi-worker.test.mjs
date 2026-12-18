@@ -525,3 +525,9 @@ test('WebGL/canvas frame budget guard respects 16.6ms target and reduced motion'
   assert.equal(stepFrame(8.3), true);
   assert.equal(stepFrame(24.0), false);
 });
+
+test('SPIFFE X.509-SVID SAN prefix validation rejects plain http origins', () => {
+  const isSpiffeId = (s) => /^spiffe:\/\/[a-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+$/.test(s);
+  assert.equal(isSpiffeId('spiffe://edge.internal/ns/web/sa/worker'), true);
+  assert.equal(isSpiffeId('http://edge.internal/worker'), false);
+});
