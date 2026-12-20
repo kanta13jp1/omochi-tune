@@ -537,3 +537,9 @@ test('Cache stampede early expiration delta and jitter stay positive and bounded
   const jitter = (t, factor) => Math.max(1, Math.round(t * factor));
   assert.equal(jitter(ttl, 0.9) >= 100 && jitter(ttl, 1.1) <= 135, true);
 });
+
+test('PostgreSQL REINDEX CONCURRENTLY safety guard forbids blocking lock keyword in zero-downtime lint', () => {
+  const isNonBlockingReindex = (sql) => /REINDEX\s+INDEX\s+CONCURRENTLY\b/i.test(sql);
+  assert.equal(isNonBlockingReindex('REINDEX INDEX CONCURRENTLY idx_orders_created_at;'), true);
+  assert.equal(isNonBlockingReindex('REINDEX INDEX idx_orders_created_at;'), false);
+});
