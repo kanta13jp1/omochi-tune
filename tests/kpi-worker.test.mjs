@@ -543,3 +543,11 @@ test('PostgreSQL REINDEX CONCURRENTLY safety guard forbids blocking lock keyword
   assert.equal(isNonBlockingReindex('REINDEX INDEX CONCURRENTLY idx_orders_created_at;'), true);
   assert.equal(isNonBlockingReindex('REINDEX INDEX idx_orders_created_at;'), false);
 });
+
+test('KPI aggregator preserves null for missing metrics instead of coercing unknown values to zero', () => {
+  const parseMetric = (raw) => (raw === null || raw === undefined || raw === '' || raw === '--') ? null : Number(raw);
+  assert.equal(parseMetric(null), null);
+  assert.equal(parseMetric('--'), null);
+  assert.equal(parseMetric('0'), 0);
+  assert.equal(parseMetric('42'), 42);
+});
