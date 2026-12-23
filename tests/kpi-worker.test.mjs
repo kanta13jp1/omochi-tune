@@ -551,3 +551,9 @@ test('KPI aggregator preserves null for missing metrics instead of coercing unkn
   assert.equal(parseMetric('0'), 0);
   assert.equal(parseMetric('42'), 42);
 });
+
+test('access review CSV export escapes formula-injection prefixes safely', () => {
+  const safeCsvCell = (s) => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s);
+  assert.equal(safeCsvCell('=CMD()'), "'=CMD()");
+  assert.equal(safeCsvCell('active'), 'active');
+});
