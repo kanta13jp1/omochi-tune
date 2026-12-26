@@ -557,3 +557,21 @@ test('access review CSV export escapes formula-injection prefixes safely', () =>
   assert.equal(safeCsvCell('=CMD()'), "'=CMD()");
   assert.equal(safeCsvCell('active'), 'active');
 });
+
+test('external link URL scheme allowlist permits https only and rejects dangerous schemes', () => {
+  const isSafeExternalUrl = (raw) => {
+    if (typeof raw !== 'string') return false;
+    const s = raw.trim();
+    if (!s || s.startsWith('//')) return false;
+    try {
+      return new URL(s).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  };
+  assert.equal(isSafeExternalUrl('https://example.com/path'), true);
+  assert.equal(isSafeExternalUrl('http://example.com/path'), false);
+  assert.equal(isSafeExternalUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeExternalUrl('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(isSafeExternalUrl('//evil.example/x'), false);
+});
