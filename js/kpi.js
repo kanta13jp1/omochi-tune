@@ -34,18 +34,30 @@
     }
   }
 
+  function hasOwn(obj, key) {
+    return typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function normalizeEndpointValue(raw) {
+    var trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (!trimmed || trimmed.toLowerCase() === 'disabled') {
+      return '';
+    }
+    return trimmed;
+  }
+
   function getEndpoint() {
     try {
       var cfg = window.__OMOCHI_KPI_CONFIG__;
       if (cfg && typeof cfg.endpoint === 'string') {
-        return cfg.endpoint.trim();
+        return normalizeEndpointValue(cfg.endpoint);
       }
       if (isLocalHost()) {
         return '';
       }
       var meta = document.querySelector('meta[name="omochi-kpi-endpoint"]');
       if (meta && typeof meta.content === 'string') {
-        return meta.content.trim();
+        return normalizeEndpointValue(meta.content);
       }
     } catch (_) {
       return '';
@@ -56,12 +68,17 @@
   function isAllowedEndpoint(url) {
     if (!url) return false;
     if (/[\x00-\x1f\x7f\s]/.test(url)) return false;
-    if (url.charAt(0) === '/' && url.charAt(1) !== '/') {
-      return true;
+    if (url.charAt(0) === '/') {
+      return (
+        url.charAt(1) !== '/' &&
+        url.charAt(1) !== '\\' &&
+        url.indexOf('\\') === -1 &&
+        !/(^|\/)\.\.(\/|$)/.test(url)
+      );
     }
     try {
-      var parsed = new URL(url, window.location.href);
-      return parsed.protocol === 'https:';
+      var parsed = new URL(url);
+      return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
     } catch (_) {
       return false;
     }
@@ -170,7 +187,7 @@
       if (tarotDrawnSinceReset || nowMs - lastTarotAt < TAROT_DEBOUNCE_MS) {
         return null;
       }
-      var mode = ALLOWED_MODES[p.mode] ? p.mode : 'daily';
+      var mode = hasOwn(ALLOWED_MODES, p.mode) ? p.mode : 'daily';
       tarotDrawnSinceReset = true;
       lastTarotAt = nowMs;
       return {
@@ -183,7 +200,7 @@
     }
 
     if (eventName === 'booking_dm_click') {
-      var placement = ALLOWED_PLACEMENTS[p.placement] ? p.placement : '';
+      var placement = hasOwn(ALLOWED_PLACEMENTS, p.placement) ? p.placement : '';
       if (!placement) return undefined;
       var prevBooking = lastPlacementAt[placement] || 0;
       if (nowMs - prevBooking < BOOKING_DEBOUNCE_MS) return null;
@@ -198,7 +215,7 @@
     }
 
     if (eventName === 'tarot_share_click') {
-      var channel = ALLOWED_CHANNELS[p.channel] ? p.channel : '';
+      var channel = hasOwn(ALLOWED_CHANNELS, p.channel) ? p.channel : '';
       if (!channel) return undefined;
       var prevShare = lastChannelAt[channel] || 0;
       if (nowMs - prevShare < SHARE_DEBOUNCE_MS) return null;

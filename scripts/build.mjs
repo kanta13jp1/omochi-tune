@@ -36,8 +36,23 @@ function textOnly(value) {
   return String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function isValidYmd(ymd) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
+}
+
 function pubDate(value) {
-  const normalized = String(value ?? '').replace(/\./g, '-');
+  const normalized = String(value ?? '').trim().replace(/\./g, '-');
+  if (!isValidYmd(normalized)) return new Date().toUTCString();
   const date = new Date(`${normalized}T00:00:00+09:00`);
   return Number.isNaN(date.getTime()) ? new Date().toUTCString() : date.toUTCString();
 }
