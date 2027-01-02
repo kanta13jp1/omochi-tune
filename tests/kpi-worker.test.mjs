@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { createWorkerHandler } from '../workers/kpi/src/index.mjs';
 
 function createMockD1() {
@@ -574,4 +578,111 @@ test('external link URL scheme allowlist permits https only and rejects dangerou
   assert.equal(isSafeExternalUrl('javascript:alert(1)'), false);
   assert.equal(isSafeExternalUrl('data:text/html,<script>alert(1)</script>'), false);
   assert.equal(isSafeExternalUrl('//evil.example/x'), false);
+});
+
+test('KPI Worker rejects non-existent calendar timestamps while accepting leap day', async () => {
+  const db = createMockD1();
+  const handler = createWorkerHandler({ now: () => new Date('2027-01-02T01:00:00.000Z') });
+  const env = { DB: db };
+
+  for (const ts of ['2026-02-31T00:00:00Z', '2026-02-30', '2026-04-31T12:00:00Z']) {
+    const req = new Request('https://kpi.example.com/event', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://kanta13jp1.github.io',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ schemaVersion: 1, event: 'lp_view', page: 'lp', ts })
+    });
+    const res = await handler.fetch(req, env);
+    assert.equal(res.status, 400, `expected 400 for ${ts}`);
+    const body = await res.json();
+    assert.equal(body.error, 'invalid_timestamp');
+  }
+  assert.equal(db.rows.length, 0);
+
+  const validLeapReq = new Request('https://kpi.example.com/event', {
+    method: 'POST',
+    headers: {
+      Origin: 'https://kanta13jp1.github.io',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ schemaVersion: 1, event: 'lp_view', page: 'lp', ts: '2028-02-29T00:00:00Z' })
+  });
+  const leapRes = await handler.fetch(validLeapReq, env);
+  assert.equal(leapRes.status, 202);
+  assert.equal(db.rows.length, 1);
+});
+
+test('client js/kpi.js guards prototype keys, disabled endpoints, relative traversal, and credentialed URLs', () => {
+  const testDir = dirname(fileURLToPath(import.meta.url));
+  const kpiSource = readFileSync(resolve(testDir, '../js/kpi.js'), 'utf8');
+  let beaconCalls = 0;
+
+  const sandboxWindow = {
+    location: { href: 'https://kanta13jp1.github.io/omochi-tune/', hostname: 'kanta13jp1.github.io' },
+    __OMOCHI_KPI_CONFIG__: undefined,
+    dispatchEvent() {}
+  };
+  const sandbox = {
+    window: sandboxWindow,
+    document: { querySelector: () => null },
+    navigator: {
+      sendBeacon: () => {
+        beaconCalls += 1;
+        return true;
+      }
+    },
+    Blob,
+    URL,
+    Date,
+    Object,
+    fetch: undefined
+  };
+  vm.runInNewContext(kpiSource, sandbox, { filename: 'js/kpi.js' });
+  const api = sandboxWindow.__omochiKpi;
+
+  // Prototype keys must not pass allowlist checks
+  assert.equal(api.track('booking_dm_click', { placement: 'toString' }), false);
+  assert.equal(api.track('tarot_share_click', { channel: 'constructor' }), false);
+  assert.equal(api.track('tarot_draw', { mode: 'valueOf' }), true);
+  assert.equal(api.getEvents()[0].mode, 'daily');
+
+  // 'disabled' (case-insensitive) must be treated as unconfigured
+  for (const endpoint of ['disabled', 'DISABLED']) {
+    api.resetForTest();
+    beaconCalls = 0;
+    sandboxWindow.__OMOCHI_KPI_CONFIG__ = { endpoint };
+    assert.equal(api.track('lp_view'), true);
+    assert.equal(api.getStats().skippedUnconfigured, 1);
+    assert.equal(api.getStats().failed, 0);
+    assert.equal(beaconCalls, 0);
+  }
+
+  // Unsafe or non-absolute endpoints must fail without calling sendBeacon
+  for (const endpoint of [
+    'not-a-url',
+    'https://user:pass@kpi.example.com/event',
+    '//evil.example/kpi',
+    '/\\evil.example',
+    '/__kpi/../secret'
+  ]) {
+    api.resetForTest();
+    beaconCalls = 0;
+    sandboxWindow.__OMOCHI_KPI_CONFIG__ = { endpoint };
+    assert.equal(api.track('lp_view'), true, `track should fail open for ${endpoint}`);
+    assert.equal(api.getStats().failed, 1, `expected failed=1 for ${endpoint}`);
+    assert.equal(beaconCalls, 0, `sendBeacon must not run for ${endpoint}`);
+  }
+
+  // Valid root-relative and HTTPS endpoints succeed
+  for (const endpoint of ['/__kpi_ok', 'https://kpi.example.com/event']) {
+    api.resetForTest();
+    beaconCalls = 0;
+    sandboxWindow.__OMOCHI_KPI_CONFIG__ = { endpoint };
+    assert.equal(api.track('lp_view'), true);
+    assert.equal(api.getStats().sent, 1);
+    assert.equal(api.getStats().failed, 0);
+    assert.equal(beaconCalls, 1);
+  }
 });

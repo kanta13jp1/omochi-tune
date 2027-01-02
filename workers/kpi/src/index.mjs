@@ -97,6 +97,31 @@ async function readBoundedText(request, maxBytes) {
   return { tooLarge: false, text: new TextDecoder().decode(combined) };
 }
 
+function isValidCalendarTimestamp(ts) {
+  if (typeof ts !== 'string' || ts.length > 40) {
+    return false;
+  }
+  const trimmed = ts.trim();
+  if (!trimmed) {
+    return false;
+  }
+  const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(trimmed);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]);
+    const day = Number(ymdMatch[3]);
+    const probe = new Date(Date.UTC(year, month - 1, day));
+    if (
+      probe.getUTCFullYear() !== year ||
+      probe.getUTCMonth() !== month - 1 ||
+      probe.getUTCDate() !== day
+    ) {
+      return false;
+    }
+  }
+  return !Number.isNaN(Date.parse(ts));
+}
+
 function validateEventPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, error: 'invalid_json_object' };
@@ -105,7 +130,7 @@ function validateEventPayload(payload) {
     return { ok: false, error: 'invalid_schema_or_page' };
   }
   if (payload.ts !== undefined) {
-    if (typeof payload.ts !== 'string' || payload.ts.length > 40 || Number.isNaN(Date.parse(payload.ts))) {
+    if (!isValidCalendarTimestamp(payload.ts)) {
       return { ok: false, error: 'invalid_timestamp' };
     }
   }
